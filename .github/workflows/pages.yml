@@ -4,7 +4,7 @@ name: GitHub Pages
 # dashboard (web/) at dashboard/
 on:
   push:
-    branches: [main, standalone_web]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
