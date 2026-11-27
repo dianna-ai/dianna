@@ -43,7 +43,7 @@ class InferenceSession:
         return [_Node(name) for name in self._session.outputNames]
 
     def run(self, output_names, input_feed, run_options=None):
-        """Run the model; returns the outputs as float32 arrays."""
+        """Run the model; returns the outputs as arrays of the model's output types."""
         feeds = js.Object.new()
         for name, value in input_feed.items():
             value = np.asarray(value)
@@ -59,6 +59,6 @@ class InferenceSession:
         names = output_names or list(self._session.outputNames)
         return [
             np.asarray(out[n].data.to_py(),
-                       dtype=np.float32).reshape(out[n].dims.to_py())
+                       dtype=out[n].type).reshape(out[n].dims.to_py())
             for n in names
         ]
