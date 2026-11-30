@@ -35,6 +35,17 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           extras-require: dev,notebooks
+      # Tutorial/dashboard files are fetched from Zenodo via dianna.utils.downloader (pooch). Hashes are pinned
+      # in downloader.py, so a cache keyed on that file is always valid and spares Zenodo (and us its timeouts).
+      - name: Cache downloaded models and data
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/dianna
+            ~/Library/Caches/dianna
+            ~/AppData/Local/dianna/dianna/Cache
+          key: dianna-downloads-${{ runner.os }}-${{ hashFiles('dianna/utils/downloader.py') }}
+          restore-keys: dianna-downloads-${{ runner.os }}-
       # Workaround for xgboost OpenMP issue on macOS (see https://github.com/dmlc/xgboost/pull/12108).
       # Once that PR is included in a released version of xgboost, this step can be removed.
       - name: Install OpenMP runtime (macOS)

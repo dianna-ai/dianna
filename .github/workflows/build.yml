@@ -93,6 +93,18 @@ jobs:
           python-version: '3.12'
           extras-require: dev,dashboard
 
+      # Tutorial/dashboard files are fetched from Zenodo via dianna.utils.downloader (pooch). Hashes are pinned
+      # in downloader.py, so a cache keyed on that file is always valid and spares Zenodo (and us its timeouts).
+      - name: Cache downloaded models and data
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/dianna
+            ~/Library/Caches/dianna
+            ~/AppData/Local/dianna/dianna/Cache
+          key: dianna-downloads-${{ runner.os }}-${{ hashFiles('dianna/utils/downloader.py') }}
+          restore-keys: dianna-downloads-${{ runner.os }}-
+
       - name: Ensure browser is installed
         run: python -m playwright install chromium
 
