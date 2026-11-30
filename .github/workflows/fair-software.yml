@@ -28,6 +28,7 @@ jobs:
         name: Measure compliance with fair-software.eu recommendations
         env:
           PYCHARM_HOSTED: "Trick colorama into displaying colored output"
+          APIKEY_GITHUB: "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}"
         with:
           MY_REPO_URL: "https://github.com/${{ github.repository }}"
 
@@ -40,5 +41,6 @@ jobs:
         name: Measure compliance with fair-software.eu recommendations
         env:
           PYCHARM_HOSTED: "Trick colorama into displaying colored output"
+          APIKEY_GITHUB: "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}"
         with:
           MY_REPO_URL: "https://github.com/${{ github.repository }}/refs/remotes/pull/${{ github.event.pull_request.number }}/merge"
