@@ -59,7 +59,7 @@ class LIMEText:
                 top_labels=None,
                 num_features=10,
                 num_samples=5000,
-                **kwargs,
+                explain_instance_kwargs=None,
                 ):
         """Run the LIME explainer.
 
@@ -72,10 +72,9 @@ class LIMEText:
             top_labels: Top labels
             num_features (int): Number of features
             num_samples (int): Number of samples
-            kwargs: These parameters are passed on
-
-        Other keyword arguments: see the LIME documentation for LimeTextExplainer.explain_instance:
-        https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_text.LimeTextExplainer.explain_instance.
+            explain_instance_kwargs (dict, optional): Extra keyword arguments passed on to
+                LimeTextExplainer.explain_instance, e.g. {'distance_metric': 'cosine'}. See
+                https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_text.LimeTextExplainer.explain_instance
 
         Returns:
             List of tuples (word, index of word in raw text, importance for target class) for each class
@@ -86,15 +85,13 @@ class LIMEText:
         self.explainer.split_expression = tokenizer.tokenize  # lime accepts a callable as a split_expression
 
         runner = utils.get_function(model_or_function, preprocess_function=self.preprocess_function)
-        explain_instance_kwargs = utils.get_kwargs_applicable_to_function(
-            self.explainer.explain_instance, kwargs)
         explanation = self.explainer.explain_instance(input_text,
                                                       runner,
                                                       labels=labels,
                                                       top_labels=top_labels,
                                                       num_features=num_features,
                                                       num_samples=num_samples,
-                                                      **explain_instance_kwargs
+                                                      **(explain_instance_kwargs or {}),
                                                       )
 
         local_explanations = explanation.local_exp

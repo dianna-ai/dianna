@@ -64,6 +64,38 @@ class ImageKwargs(TestCase):
                                  hide_rest=True,
                                  extra_kwarg=None)
 
+    def test_lime_image_explain_instance_kwargs(self):
+        """Upstream options reach LimeImageExplainer.explain_instance through the public API."""
+        calls = []
+
+        def segmentation_fn(image):
+            calls.append(image.shape)
+            return np.arange(28 * 28).reshape(28,
+                                              28) // 196  # 4 horizontal bands
+
+        dianna.explain_image('tests/test_data/mnist_model.onnx',
+                             generate_data(batch_size=1)[0].astype(np.float32),
+                             method='LIME',
+                             labels=[1],
+                             num_samples=10,
+                             explain_instance_kwargs={
+                                 'segmentation_fn': segmentation_fn,
+                                 'batch_size': 5
+                             },
+                             image_mask_kwargs={'min_weight': 0.0})
+        assert calls == [(28, 28, 3)]
+
+    def test_upstream_kwargs_typo_raises(self):
+        """An unknown key in an upstream kwargs dict is rejected by the upstream function, not dropped."""
+        with pytest.raises(TypeError, match='not_a_slic_option'):
+            dianna.explain_image('tests/test_data/mnist_model.onnx',
+                                 generate_data(batch_size=1)[0].astype(
+                                     np.float32),
+                                 method='KernelSHAP',
+                                 labels=[0],
+                                 nsamples=10,
+                                 segmentation_kwargs={'not_a_slic_option': 1})
+
 
 class TextKwargs(TestCase):
     """Suite of tests for kwargs to explainers for Images."""

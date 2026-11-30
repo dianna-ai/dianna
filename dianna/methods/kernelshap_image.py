@@ -23,7 +23,7 @@ class KERNELSHAPImage:
         self.axis_labels = axis_labels if axis_labels is not None else []
 
     @staticmethod
-    def _segment_image(image, n_segments, compactness, sigma, **kwargs):
+    def _segment_image(image, n_segments, compactness, sigma, segmentation_kwargs=None):
         """Create segmentation to explain by segment, not every pixel.
 
         This could help speed-up the calculation when the input size is very large.
@@ -36,10 +36,11 @@ class KERNELSHAPImage:
             n_segments (int): The (approximate) number of labels in the segmented output image
             compactness (int): Balances color proximity and space proximity.
             sigma (float): Width of Gaussian smoothing kernel
-            kwargs: These keyword parameters are passed on
+            segmentation_kwargs (dict, optional): Extra keyword arguments for skimage.segmentation.slic
 
         Returns:
             integer mask indicating segment labels with the shape of the input image.
+            Labels are consecutive and start at 0, whatever slic's `start_label`, so label k is feature k.
             the number of segments is less than or equal to n_segments.
 
         Check keyword arguments for the skimage.segmentation.slic function
@@ -50,9 +51,9 @@ class KERNELSHAPImage:
                                                    n_segments=n_segments,
                                                    compactness=compactness,
                                                    sigma=sigma,
-                                                   **kwargs)
-
-        return image_segments
+                                                   **(segmentation_kwargs or {}))
+        # relabel to 0..n-1 so segment labels index the SHAP features directly
+        return np.unique(image_segments, return_inverse=True)[1].reshape(image_segments.shape)
 
     def explain(
         self,
@@ -66,7 +67,8 @@ class KERNELSHAPImage:
         sigma=0,
         l1_reg=False,
         batch_size=100,
-        **kwargs,
+        segmentation_kwargs=None,
+        shap_values_kwargs=None,
     ):
         """Run the KernelSHAP explainer.
 
@@ -100,13 +102,12 @@ class KERNELSHAPImage:
                                          KernelExplainer.shap_values. False (default) gives every
                                          segment a value, e.g. "num_features(10)" keeps only the top 10.
             batch_size (int): Number of masked images to create and run through the model at once.
-            kwargs: These keyword parameters are passed on
-
-        Other keyword arguments: see the documentation of kernel explainer of SHAP
-                                 (also in function "shap_values") via:
-        https://github.com/slundberg/shap/blob/master/shap/explainers/_kernel.py
-                                 and the documentation of image segmentation via:
-        https://scikit-image.org/docs/dev/api/skimage.segmentation.html#skimage.segmentation.slic
+            segmentation_kwargs (dict, optional): Extra keyword arguments passed on to
+                skimage.segmentation.slic, e.g. {'start_label': 0, 'max_num_iter': 20}. See
+                https://scikit-image.org/docs/stable/api/skimage.segmentation.html#skimage.segmentation.slic
+            shap_values_kwargs (dict, optional): Extra keyword arguments passed on to
+                shap.KernelExplainer.shap_values, e.g. {'gc_collect': True}. See
+                https://github.com/shap/shap/blob/master/shap/explainers/_kernel.py
 
         Returns:
             Relevance scores (Shapley values) for each class (np.ndarray).
@@ -133,14 +134,10 @@ class KERNELSHAPImage:
         self.background = background
         self.batch_size = batch_size
 
-        # other keyword arguments for the method segment_image
-        slic_kwargs = utils.get_kwargs_applicable_to_function(
-            skimage.segmentation.slic, kwargs)
-
         # call the segment method to create segmentation of input image
         self.image_segments = self._segment_image(self.input_data, n_segments,
                                                   compactness, sigma,
-                                                  **slic_kwargs)
+                                                  segmentation_kwargs)
         n_segments = np.unique(self.image_segments).size
 
         # call the Kernel SHAP explainer
@@ -153,7 +150,8 @@ class KERNELSHAPImage:
             shap_values_list = explainer.shap_values(np.ones(
                 (len(self.labels), n_segments)),
                                                      nsamples=nsamples,
-                                                     l1_reg=l1_reg)
+                                                     l1_reg=l1_reg,
+                                                     **(shap_values_kwargs or {}))
 
         # create relevances where shape is (n_classes, *image_segments.shape)
         relevances = _create_relevances(shap_values_list, self.image_segments)
@@ -207,7 +205,7 @@ class KERNELSHAPImage:
             features (np.ndarray): A matrix of samples (# samples x # features)
                                    on which to explain the model's output.
             segmentation (np.ndarray): Image segmentations generated by
-                                       the function _segment_image
+                                       the function _segment_image (labels 0..n_features-1)
             image (np.ndarray): Image to be explained
             background (int): Background color for the masked image
             channels_axis_index (int): See the function _prepare_image_data
@@ -218,10 +216,9 @@ class KERNELSHAPImage:
         if background is None:
             background = image.mean(axis=(0, 1))
 
-        # segment labels start at 1, so label k is hidden when feature k - 1 is off
         hidden = features == 0
         # cast before selecting so the (large) output is allocated once, in the target dtype
-        out = np.where(hidden[:, segmentation - 1, np.newaxis],
+        out = np.where(hidden[:, segmentation, np.newaxis],
                        np.asarray(background).astype(datatype),
                        image.astype(datatype))
 
@@ -265,5 +262,4 @@ def _create_relevances(shap_values_list, image_segments):
     shap_array = np.asarray(shap_values_list)
     per_class_values = shap_array[0].T.astype(
         np.float64)  # (n_classes, n_segments)
-    # segment labels start at 1, so label k maps to shap value k - 1
-    return per_class_values[:, image_segments - 1]
+    return per_class_values[:, image_segments]

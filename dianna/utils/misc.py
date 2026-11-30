@@ -41,15 +41,12 @@ def get_function(model_or_function, preprocess_function=None):
 def get_kwargs_applicable_to_function(function, kwargs):
     """Returns a subset of `kwargs` of only arguments and keyword arguments of `function`.
 
-    Note that if `function` has a `**kwargs`
-    argument, this function should not be necessary (provided the function
-    handles `**kwargs` robustly).
+    Uses `inspect.signature`, which sees through decorators. Names caught by a `*args` or `**kwargs`
+    of `function` are not matched.
     """
-    return {
-        key: value
-        for key, value in kwargs.items()
-        if key in inspect.getfullargspec(function).args
-    }
+    params = inspect.signature(function).parameters.values()
+    names = {p.name for p in params if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)}
+    return {key: value for key, value in kwargs.items() if key in names}
 
 
 def to_xarray(data: numpy.typing.ArrayLike, axis_labels, required_labels=None):

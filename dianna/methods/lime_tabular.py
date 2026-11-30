@@ -25,7 +25,7 @@ class LIMETabular:
         class_names: Optional[List[str]] = None,
         feature_selection: str = "auto",
         random_state: Optional[int] = None,
-        **kwargs,
+        explainer_kwargs: Optional[dict] = None,
     ) -> None:
         """Initializes Lime explainer.
 
@@ -56,13 +56,12 @@ class LIMETabular:
                                          will be '0', '1', ...
             feature_selection (str, optional): feature selection
             random_state (int or np.RandomState, optional): seed or random state
-            kwargs: These parameters are passed on
+            explainer_kwargs (dict, optional): Extra keyword arguments passed on to
+                LimeTabularExplainer, e.g. {'discretize_continuous': False}. See
+                https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_tabular.LimeTabularExplainer
 
         """
         self.mode = mode
-        init_instance_kwargs = utils.get_kwargs_applicable_to_function(
-            LimeTabularExplainer, kwargs)
-
         # temporary solution for setting num_features and top_labels
         # when fixed, also fix in dashboard Tabular.py -> _feature_names
         self.num_features = len(feature_names) if feature_names is not None else training_data.shape[1]
@@ -78,7 +77,7 @@ class LIMETabular:
             class_names=class_names,
             feature_selection=feature_selection,
             random_state=random_state,
-            **init_instance_kwargs,
+            **(explainer_kwargs or {}),
         )
 
     def explain(
@@ -87,7 +86,7 @@ class LIMETabular:
         input_tabular: np.ndarray,
         labels: Optional[Iterable[int]] = None,
         num_samples: int = 5000,
-        **kwargs,
+        explain_instance_kwargs: Optional[dict] = None,
     ) -> np.ndarray:
         """Run the LIME explainer.
 
@@ -97,17 +96,14 @@ class LIMETabular:
             input_tabular (np.ndarray): Data to be explained.
             labels (Iterable(int)): Indices of classes to be explained.
             num_samples (int, optional): Number of samples
-            kwargs: These parameters are passed on
-
-        Other keyword arguments: see the documentation for LimeTabularExplainer.explain_instance:
-        https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_tabular.LimeTabularExplainer.explain_instance
+            explain_instance_kwargs (dict, optional): Extra keyword arguments passed on to
+                LimeTabularExplainer.explain_instance, e.g. {'distance_metric': 'cosine'}. See
+                https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_tabular.LimeTabularExplainer.explain_instance
 
         Returns:
             An array (np.ndarray) containing LIME explanations for each class.
         """
         # run the explanation.
-        explain_instance_kwargs = utils.get_kwargs_applicable_to_function(
-            self.explainer.explain_instance, kwargs)
         runner = utils.get_function(model_or_function)
 
         explanation = self.explainer.explain_instance(
@@ -117,7 +113,7 @@ class LIMETabular:
             top_labels=sys.maxsize,
             num_features=self.num_features,
             num_samples=num_samples,
-            **explain_instance_kwargs,
+            **(explain_instance_kwargs or {}),
         )
 
         if self.mode == 'regression':
