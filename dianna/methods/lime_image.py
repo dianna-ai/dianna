@@ -56,7 +56,8 @@ class LIMEImage:
                 positive_only=False,
                 hide_rest=True,
                 background=None,
-                **kwargs,
+                explain_instance_kwargs=None,
+                image_mask_kwargs=None,
                 ):
         """Run the LIME explainer.
 
@@ -74,13 +75,13 @@ class LIMEImage:
             hide_rest (bool): Hide rest
             background: Colour that hidden superpixels are filled with, in the range of input_data.
                         None (default) uses the mean colour of the image.
-            kwargs: These parameters are passed on
-
-        Other keyword arguments: see the LIME documentation for LimeImageExplainer.explain_instance and
-        ImageExplanation.get_image_and_mask:
-
-        - https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_image.LimeImageExplainer.explain_instance
-        - https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_image.ImageExplanation.get_image_and_mask
+            explain_instance_kwargs (dict, optional): Extra keyword arguments passed on to
+                LimeImageExplainer.explain_instance, e.g. {'batch_size': 50, 'segmentation_fn': fn}. See
+                https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_image.LimeImageExplainer.explain_instance
+            image_mask_kwargs (dict, optional): Extra keyword arguments passed on to
+                ImageExplanation.get_image_and_mask (only used if return_masks is True), e.g.
+                {'min_weight': 0.1}. See
+                https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_image.ImageExplanation.get_image_and_mask
 
         Returns:
             np.ndarray: An array (np.ndarray) containing the LIME explanations for each class.
@@ -90,7 +91,6 @@ class LIMEImage:
         runner = utils.get_function(model_or_function, preprocess_function=full_preprocess_function)
 
         # run the explanation.
-        explain_instance_kwargs = utils.get_kwargs_applicable_to_function(self.explainer.explain_instance, kwargs)
         explanation = self.explainer.explain_instance(input_data,
                                                       runner,
                                                       labels=labels,
@@ -98,12 +98,11 @@ class LIMEImage:
                                                       num_features=num_features,
                                                       num_samples=num_samples,
                                                       hide_color=hide_color,
-                                                      **explain_instance_kwargs,
+                                                      **(explain_instance_kwargs or {}),
                                                       )
         if return_masks:
-            get_image_and_mask_kwargs = utils.get_kwargs_applicable_to_function(explanation.get_image_and_mask, kwargs)
             maps = [explanation.get_image_and_mask(label, positive_only=positive_only, hide_rest=hide_rest,
-                                                   num_features=num_features, **get_image_and_mask_kwargs)[1]
+                                                   num_features=num_features, **(image_mask_kwargs or {}))[1]
                     for label in labels]
         else:
             maps = [self._get_explanation_values(label, explanation) for label in labels]
