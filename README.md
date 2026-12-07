@@ -358,6 +358,13 @@ If you want to contribute to the development of DIANNA,
 have a look at the [contribution guidelines](https://dianna.readthedocs.io/en/latest/CONTRIBUTING.html).
 See our [developer documentation](docs/developer_info.rst) for information on developer installation, running tests, generating documentation, versioning and making a release.
 
+### Development environment with Nix (optional)
+
+On Linux with [Nix](https://nixos.org/) (flakes enabled), `nix develop` in the repository root gives a shell with Python, [uv](https://docs.astral.sh/uv/) and the Playwright browsers for the dashboard tests.
+On first entry it creates a virtual environment in `.venv-nix` and installs DIANNA in editable mode with all extras; it reinstalls when `pyproject.toml` changes.
+With [direnv](https://direnv.net/), run `direnv allow` once to enter the shell automatically.
+Nix is not required: the regular installation above works without it.
+
 ## How to cite us
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.5592606.svg)](https://zenodo.org/record/5592606)

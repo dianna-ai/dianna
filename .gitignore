@@ -30,7 +30,13 @@ docs/_build
 # Mac
 .DS_Store
 
+# secrets
+.env
+
 # virtual environments
+.direnv
+.venv
+.venv-nix
 env
 env3
 venv
