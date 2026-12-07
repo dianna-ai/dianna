@@ -53,49 +53,59 @@ def _identity_model(tensor_type):
     return helper.make_model(graph, opset_imports=[helper.make_opsetid('', 13)], ir_version=8).SerializeToString()
 
 
-def _run_in_pyodide(request, browser, model, code):
-    """Run `code` in Pyodide with the shim importable as onnxruntime and the model (base64) in MODEL."""
+@pytest.fixture(scope='module')
+def pyodide_page(request, browser):
+    """One page with Pyodide, numpy and the shims for onnxruntime and onnx, shared by the tests of this module."""
     if not request.config.getoption('--web'):
         pytest.skip('Use `--web` to test the browser version.')
+    # the shims for onnxruntime and onnx (which needs protobuf), laid out as web/build.py does
+    files = {
+        'onnxruntime.py': SHIM.read_text(),
+        'onnx/__init__.py': (SHIMS / 'onnx' / '__init__.py').read_text(),
+        'onnx/helper.py': (SHIMS / 'onnx' / 'helper.py').read_text(),
+        'onnx/onnx_ml_pb2.py': Path(onnx.onnx_ml_pb2.__file__).read_text(),
+    }
     page = browser.new_page()
-    try:
-        # the shims for onnxruntime and onnx (which needs protobuf), laid out as web/build.py does
-        files = {
-            'onnxruntime.py': SHIM.read_text(),
-            'onnx/__init__.py': (SHIMS / 'onnx' / '__init__.py').read_text(),
-            'onnx/helper.py': (SHIMS / 'onnx' / 'helper.py').read_text(),
-            'onnx/onnx_ml_pb2.py': Path(onnx.onnx_ml_pb2.__file__).read_text(),
-        }
-        return json.loads(page.evaluate(
-            """async ([url, files, model, code]) => {
-                const {loadPyodide} = await import(url);
-                const pyodide = await loadPyodide();
-                await pyodide.loadPackage(['numpy', 'micropip']);
-                // onnx_ml_pb2 needs a newer protobuf than the one Pyodide bundles
-                await pyodide.pyimport('micropip').install('protobuf>=6');
-                pyodide.FS.mkdirTree('/home/pyodide/onnx');
-                for (const [path, text] of Object.entries(files)) {
-                    pyodide.FS.writeFile('/home/pyodide/' + path, text);
-                }
-                pyodide.globals.set('MODEL', model);
-                return await pyodide.runPythonAsync(code);
-            }""",
-            [PYODIDE_URL, files, base64.b64encode(model).decode(), code],
-        ))
-    finally:
-        page.close()
+    page.evaluate(
+        """async ([url, files]) => {
+            const {loadPyodide} = await import(url);
+            const pyodide = await loadPyodide();
+            await pyodide.loadPackage(['numpy', 'micropip']);
+            // onnx_ml_pb2 needs a newer protobuf than the one Pyodide bundles
+            await pyodide.pyimport('micropip').install('protobuf>=6');
+            pyodide.FS.mkdirTree('/home/pyodide/onnx');
+            for (const [path, text] of Object.entries(files)) {
+                pyodide.FS.writeFile('/home/pyodide/' + path, text);
+            }
+            window.pyodide = pyodide;
+        }""",
+        [PYODIDE_URL, files],
+    )
+    yield page
+    page.close()
 
 
-def test_shim_keeps_output_dtypes(request, browser):
+def _run_in_pyodide(page, model, code):
+    """Run `code` in Pyodide with the model (base64) in MODEL; returns the JSON that `code` ends with, parsed."""
+    return json.loads(page.evaluate(
+        """async ([model, code]) => {
+            window.pyodide.globals.set('MODEL', model);
+            return await window.pyodide.runPythonAsync(code);
+        }""",
+        [base64.b64encode(model).decode(), code],
+    ))
+
+
+def test_shim_keeps_output_dtypes(pyodide_page):
     """The shim returns each output with the model's type, so an int64 output stays int64."""
-    result = _run_in_pyodide(request, browser, _model_with_int64_output(), RUN_SHIM)
+    result = _run_in_pyodide(pyodide_page, _model_with_int64_output(), RUN_SHIM)
     assert result['label'] == ['int64', [[1]]]
     assert result['probs'][0] == 'float32'
     assert result['probs'][1][0] == pytest.approx([0.1, 0.7, 0.2])
 
 
 @pytest.mark.parametrize('dtype', ['float16', 'float64', 'int8', 'int32', 'uint8', 'uint64', 'bool'])
-def test_shim_passes_dtypes_through(request, browser, dtype):
+def test_shim_passes_dtypes_through(pyodide_page, dtype):
     """Inputs reach the model with their own dtype, as with onnxruntime, and outputs come back with theirs.
 
     float16 also covers onnxruntime-web returning a Float16Array, which Pyodide cannot proxy.
@@ -110,11 +120,11 @@ session = ort.InferenceSession(base64.b64decode(MODEL))
 (y,) = session.run(None, {{'x': np.array([[0, 1, 2]]).astype('{dtype}')}})
 json.dumps([str(y.dtype), y.tolist()])
 """
-    result = _run_in_pyodide(request, browser, _identity_model(tensor_type), code)
+    result = _run_in_pyodide(pyodide_page, _identity_model(tensor_type), code)
     assert result == [dtype, np.array([[0, 1, 2]]).astype(dtype).tolist()]
 
 
-def test_shim_python_ints_reach_int64_input(request, browser):
+def test_shim_python_ints_reach_int64_input(pyodide_page):
     """Python ints become int32 in Pyodide but int64 on desktop; an int64 input gets int64, as with onnxruntime."""
     from onnx import TensorProto
     code = """
@@ -124,4 +134,4 @@ session = ort.InferenceSession(base64.b64decode(MODEL))
 (y,) = session.run(None, {'x': [[0, 1, 2]]})
 json.dumps([str(y.dtype), y.tolist()])
 """
-    assert _run_in_pyodide(request, browser, _identity_model(TensorProto.INT64), code) == ['int64', [[0, 1, 2]]]
+    assert _run_in_pyodide(pyodide_page, _identity_model(TensorProto.INT64), code) == ['int64', [[0, 1, 2]]]

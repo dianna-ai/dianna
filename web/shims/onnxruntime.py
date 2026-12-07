@@ -77,7 +77,9 @@ class InferenceSession:
         feeds = js.Object.new()
         for name, value in input_feed.items():
             value = np.asarray(value)
-            # numpy makes Python ints int32 in Pyodide (wasm32), but int64 on the 64-bit platforms dianna runs on
+            # numpy makes Python ints int32 in Pyodide (wasm32), but int64 on the 64-bit platforms dianna runs on.
+            # Needed by the text page: MovieReviewsModelRunner (dianna/dashboard/_movie_model.py) passes a list
+            # of token ids to a model with an int64 input.
             if value.dtype == np.int32 and self._input_dtypes.get(name) == 'int64':
                 value = value.astype(np.int64)
             dtype = value.dtype.name
