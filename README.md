@@ -129,6 +129,8 @@ You need:
 
 - a relevance map overlayed over the data item
 
+<img src="https://user-images.githubusercontent.com/3244249/152557189-3ed6fe1a-b461-4cc8-bd2e-e420ee46c784.png" alt="DIANNA high-level architecture" width="80%"/>
+
 ### Template example for any data modality and explainer
 
 1. Provide your *trained model* and *data item* ( *text, image, time series or tabular* )
