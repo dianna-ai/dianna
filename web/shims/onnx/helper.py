@@ -16,10 +16,16 @@ def make_node(op_type, inputs, outputs, **attributes):
 def tensor_dtype_to_np_dtype(tensor_dtype):
     """Numpy dtype for an ONNX TensorProto element type."""
     return np.dtype({
+        TensorProto.FLOAT16: 'float16',
         TensorProto.FLOAT: 'float32',
         TensorProto.DOUBLE: 'float64',
+        TensorProto.INT8: 'int8',
+        TensorProto.INT16: 'int16',
         TensorProto.INT32: 'int32',
         TensorProto.INT64: 'int64',
         TensorProto.UINT8: 'uint8',
+        TensorProto.UINT16: 'uint16',
+        TensorProto.UINT32: 'uint32',
+        TensorProto.UINT64: 'uint64',
         TensorProto.BOOL: 'bool'
     }[tensor_dtype])
