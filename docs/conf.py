@@ -92,6 +92,9 @@ extensions = [
     'nbsphinx_link', 'myst_parser'
 ]
 
+# $...$ and $$...$$ in Markdown pages (e.g. tutorials/README.md) as math
+myst_enable_extensions = ['dollarmath']
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
 
