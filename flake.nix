@@ -38,7 +38,9 @@
           playwrightVersion = pkgs.lib.versions.majorMinor pkgs.playwright-driver.version;
         in {
           default = pkgs.mkShell {
-            packages = [ pkgs.uv python ];
+            # pandoc is a program, not a Python package: the `pandoc` package in the
+            # `docs` extra only wraps it. The docs build (nbsphinx) calls it.
+            packages = [ pkgs.uv python pkgs.pandoc ];
 
             env = {
               SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
