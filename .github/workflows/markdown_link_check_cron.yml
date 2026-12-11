@@ -4,13 +4,18 @@ on:
     schedule:
     # See https://codebeautify.org/crontab-format for cron format
     - cron:  '0 0 1 * *'
+permissions:
+  contents: read
+
 jobs:
 
   markdown-link-check:
     name: Check markdown links
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
-    - uses: tcort/github-action-markdown-link-check@v1
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      with:
+        persist-credentials: false
+    - uses: tcort/github-action-markdown-link-check@e047c5b37f24ab722bbef1a27b6fab7f96bc4068 # v1.1.3
       with:
         config-file: '.github/workflows/mlc-config.json'
