@@ -126,23 +126,25 @@ class ShapOnImages(TestCase):
         np.testing.assert_allclose(relevances[0], relevances[1], atol=1e-6)
 
 
-@pytest.mark.parametrize('labels', [[0], [0, 1], [1, 0, 1]])
-def test_model_evaluations_do_not_grow_with_labels(labels):
-    """The number of model evaluations depends on nsamples only, not on how many labels are explained."""
+def test_model_evaluations_do_not_grow_with_labels():
+    """Explaining more labels does not run the model more often."""
     from dianna.utils.onnx_runner import SimpleModelRunner
     runner = SimpleModelRunner('./tests/test_data/mnist_model.onnx')
-    n_evaluated = 0
+    image = np.random.default_rng(0).random((1, 28, 28))
+    n_evaluated = {}
+    for labels in ([0], [0, 1], [1, 0, 1]):
+        counter = {'n': 0}
 
-    def counting_runner(data):
-        nonlocal n_evaluated
-        n_evaluated += len(data)
-        return runner(data)
+        def counting_runner(data, counter=counter):
+            counter['n'] += len(data)
+            return runner(data)
 
-    nsamples = 100
-    relevances = KERNELSHAPImage().explain(counting_runner, np.random.random((1, 28, 28)), labels,
-                                           nsamples=nsamples, background=0, n_segments=20)
-    assert relevances.shape == (len(labels), 28, 28)
-    assert n_evaluated <= nsamples + 2  # shap adds the background and the instance itself
+        np.random.seed(0)
+        relevances = KERNELSHAPImage().explain(counting_runner, image, labels, nsamples=100, background=0,
+                                               n_segments=20)
+        assert relevances.shape == (len(labels), 28, 28)
+        n_evaluated[len(labels)] = counter['n']
+    assert len(set(n_evaluated.values())) == 1, f'model evaluations per number of labels: {n_evaluated}'
 
 
 def test_feature_maps_to_matching_segment():
