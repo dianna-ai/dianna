@@ -1,0 +1,16 @@
+# Keeps the commit-pinned GitHub Actions up to date, in one monthly pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    # wait before proposing a new release, so a compromised one is likely caught and pulled first
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

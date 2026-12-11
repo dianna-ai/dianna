@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
 
   coverage:
@@ -25,7 +28,9 @@ jobs:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/install-python-and-package
         with:
@@ -48,22 +53,43 @@ jobs:
           genbadge coverage -i coverage.xml -o coverage.svg
 
       - name: Upload HTML coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-html-report
           path: htmlcov/
 
-      - name: Publish coverage badge to badges branch
+      - name: Upload coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-badge
+          path: coverage.svg
+
+  # A separate job, so only this one gets write access, and not the job that runs the test suite
+  publish_badge:
+    name: Publish coverage badge
+    needs: coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: badges
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-badge
+
+      - name: Push coverage badge to badges branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin badges || true
-          git worktree add /tmp/badges-branch badges 2>/dev/null || \
-            git worktree add -b badges /tmp/badges-branch origin/badges 2>/dev/null || \
-            git worktree add --orphan -b badges /tmp/badges-branch
-          cp coverage.svg /tmp/badges-branch/coverage.svg
-          cd /tmp/badges-branch
           git add coverage.svg
-          git diff --staged --quiet || git commit -m "Update coverage badge [skip ci]"
-          git push origin badges
+          git diff --staged --quiet && exit 0
+          git commit -m "Update coverage badge [skip ci]"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:badges
