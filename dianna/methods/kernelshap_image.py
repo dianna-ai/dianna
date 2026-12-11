@@ -8,7 +8,12 @@ from dianna.utils.predict import make_predictions
 
 
 class KERNELSHAPImage:
-    """Kernel SHAP implementation based on shap https://github.com/slundberg/shap."""
+    """Kernel SHAP implementation based on shap https://github.com/slundberg/shap.
+
+    After `explain`, `explainer` holds shap's KernelExplainer. Its `expected_value` is the model output
+    with all segments masked, per class: for each class, the relevance of each segment adds up to the
+    model output for the full image minus `expected_value`.
+    """
 
     def __init__(self, axis_labels=None, preprocess_function=None):
         """Kernelshap initializer.
@@ -21,6 +26,7 @@ class KERNELSHAPImage:
         """
         self.preprocess_function = preprocess_function
         self.axis_labels = axis_labels if axis_labels is not None else []
+        self.explainer = None
 
     @staticmethod
     def _segment_image(image, n_segments, compactness, sigma, segmentation_kwargs=None):
@@ -142,7 +148,7 @@ class KERNELSHAPImage:
 
         # Explain one instance (all segments on) against one background (all segments off). shap's model
         # evaluations scale with background rows x instances, and shap returns all classes either way.
-        explainer = shap.KernelExplainer(self._runner, np.zeros((1, n_segments)))
+        self.explainer = explainer = shap.KernelExplainer(self._runner, np.zeros((1, n_segments)))
 
         # Temporarily hide warnings, because shap is very spammy
         # `shap_values_list` has shape (n_samples, n_features, n_classes) in shap 0.46+
