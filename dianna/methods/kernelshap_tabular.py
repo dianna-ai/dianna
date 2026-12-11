@@ -1,11 +1,11 @@
 from typing import Callable
+from typing import Iterable
 from typing import List
 from typing import Optional
 from typing import Union
 import numpy as np
 import shap
 from shap import KernelExplainer
-from dianna import utils
 
 
 class KERNELSHAPTabular:
@@ -50,8 +50,10 @@ class KERNELSHAPTabular:
         self,
         model_or_function: Union[str, Callable],
         input_tabular: np.ndarray,
+        labels: Optional[Iterable[int]] = None,
         link: str = "identity",
-        **kwargs,
+        explainer_kwargs: Optional[dict] = None,
+        shap_values_kwargs: Optional[dict] = None,
     ) -> np.ndarray:
         """Run the KernelSHAP explainer.
 
@@ -59,25 +61,25 @@ class KERNELSHAPTabular:
             model_or_function (callable or str): The function that runs the model to be explained
                                                  or the path to a ONNX model on disk.
             input_tabular (np.ndarray): Data to be explained.
+            labels (Iterable(int), optional): Not used, explanations for all classes are returned.
+                                              Accepted so `dianna.explain_tabular` can pass it.
             link (str): A generalized linear model link to connect the feature importance values
                         to the model. Must be either "identity" or "logit".
-            kwargs: These parameters are passed on
+            explainer_kwargs (dict, optional): Extra keyword arguments passed on to
+                shap.KernelExplainer, e.g. {'keep_index': True}.
+            shap_values_kwargs (dict, optional): Extra keyword arguments passed on to
+                shap.KernelExplainer.shap_values, e.g. {'nsamples': 500, 'l1_reg': 'num_features(5)'}.
 
-        Other keyword arguments: see the documentation for KernelExplainer:
-        https://github.com/shap/shap/blob/master/shap/explainers/_kernel.py
+        See https://github.com/shap/shap/blob/master/shap/explainers/_kernel.py for both.
 
         Returns:
             An array (np.ndarray) containing the KernelExplainer explanations for each class.
         """
-        init_instance_kwargs = utils.get_kwargs_applicable_to_function(
-            KernelExplainer, kwargs)
         self.explainer = KernelExplainer(model_or_function, self.training_data,
-                                         link, **init_instance_kwargs)
+                                         link=link, **(explainer_kwargs or {}))
 
-        explain_instance_kwargs = utils.get_kwargs_applicable_to_function(
-            self.explainer.shap_values, kwargs)
-
-        saliency = np.array(self.explainer.shap_values(input_tabular, silent=self.silent, **explain_instance_kwargs))
+        saliency = np.array(self.explainer.shap_values(input_tabular, silent=self.silent,
+                                                       **(shap_values_kwargs or {})))
 
         if self.mode == 'regression':
             # shap 0.46+ output format depends on input dimensionality:

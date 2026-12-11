@@ -2,6 +2,8 @@
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 import numpy as np
+import pytest
+import dianna
 from dianna.methods.kernelshap_image import KERNELSHAPImage
 from dianna.methods.kernelshap_image import _create_relevances
 from tests.utils import save_two_input_model
@@ -125,11 +127,32 @@ class ShapOnImages(TestCase):
 
 
 def test_feature_maps_to_matching_segment():
-    """Feature j masks segment label j + 1, and its shap value lands on that segment in the heatmap."""
-    segments = np.array([[1, 1, 2, 2], [3, 3, 4, 4]])
+    """Feature j masks segment label j, and its shap value lands on that segment in the heatmap."""
+    segments = np.array([[0, 0, 1, 1], [2, 2, 3, 3]])
     features = np.ones((4, 4)) - np.eye(4)  # sample j switches off only feature j
     masked = KERNELSHAPImage()._mask_image(features, segments, np.ones((2, 4, 1)), 0)[..., 0]
     for j in range(4):
-        np.testing.assert_array_equal(masked[j] == 0, segments == j + 1)
+        np.testing.assert_array_equal(masked[j] == 0, segments == j)
     shap_values = np.arange(4)[None, :, None]  # (n_samples, n_features, n_classes)
-    np.testing.assert_array_equal(_create_relevances(shap_values, segments)[0], segments - 1)
+    np.testing.assert_array_equal(_create_relevances(shap_values, segments)[0], segments)
+
+
+@pytest.mark.parametrize('start_label', [0, 1])
+def test_segments_are_zero_based_for_any_start_label(start_label):
+    """The segmentation is relabelled to 0..n-1 whatever slic's start_label is."""
+    image = np.random.default_rng(0).random((28, 28, 1))
+    segments = KERNELSHAPImage._segment_image(image, 16, 10.0, 0, {'start_label': start_label})
+    np.testing.assert_array_equal(np.unique(segments), np.arange(segments.max() + 1))
+
+
+def test_start_label_does_not_change_explanation():
+    """Through the public API, start_label=0 and 1 give the same heatmap."""
+    img = np.zeros((1, 28, 28), dtype=np.float32)
+    img[0, 4:24, 11:17] = 1.0
+    results = []
+    for start_label in (0, 1):
+        np.random.seed(0)
+        results.append(dianna.explain_image('tests/test_data/mnist_model.onnx', img, 'KernelSHAP', labels=[0],
+                                            nsamples=100, n_segments=16,
+                                            segmentation_kwargs={'start_label': start_label}))
+    np.testing.assert_allclose(results[0], results[1])

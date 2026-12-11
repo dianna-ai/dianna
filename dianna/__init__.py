@@ -52,15 +52,9 @@ def explain_timeseries(model_or_function: Union[Callable, str],
         np.ndarray: Relevance scores per class.
 
     """
-    explainer = _get_explainer(method, kwargs, modality='Timeseries')
-    explain_timeseries_kwargs = utils.get_kwargs_applicable_to_function(
-        explainer.explain, kwargs)
-    for key in explain_timeseries_kwargs.keys():
-        kwargs.pop(key)
-    if kwargs:
-        raise TypeError(f'Error due to following unused kwargs: {kwargs}')
+    explainer, explain_kwargs = _get_explainer(method, kwargs, modality='Timeseries')
     return explainer.explain(model_or_function, input_timeseries, labels,
-                             **explain_timeseries_kwargs)
+                             **explain_kwargs)
 
 
 def explain_image(model_or_function: Union[Callable,
@@ -80,15 +74,9 @@ def explain_image(model_or_function: Union[Callable,
         np.ndarray: An array containing the heat maps for each class.
 
     """
-    explainer = _get_explainer(method, kwargs, modality='Image')
-    explain_image_kwargs = utils.get_kwargs_applicable_to_function(
-        explainer.explain, kwargs)
-    for key in explain_image_kwargs.keys():
-        kwargs.pop(key)
-    if kwargs:
-        raise TypeError(f'Error due to following unused kwargs: {kwargs}')
+    explainer, explain_kwargs = _get_explainer(method, kwargs, modality='Image')
     return explainer.explain(model_or_function, input_image, labels,
-                             **explain_image_kwargs)
+                             **explain_kwargs)
 
 
 def explain_text(model_or_function: Union[Callable,
@@ -109,19 +97,13 @@ def explain_text(model_or_function: Union[Callable,
         list: List of tuples (word, index of word in raw text, importance for target class) for each class.
 
     """
-    explainer = _get_explainer(method, kwargs, modality='Text')
-    explain_text_kwargs = utils.get_kwargs_applicable_to_function(
-        explainer.explain, kwargs)
-    for key in explain_text_kwargs.keys():
-        kwargs.pop(key)
-    if kwargs:
-        raise TypeError(f'Error due to following unused kwargs: {kwargs}')
+    explainer, explain_kwargs = _get_explainer(method, kwargs, modality='Text')
     return explainer.explain(
         model_or_function=model_or_function,
         input_text=input_text,
         labels=labels,
         tokenizer=tokenizer,
-        **explain_text_kwargs,
+        **explain_kwargs,
     )
 
 
@@ -143,22 +125,23 @@ def explain_tabular(model_or_function: Union[Callable, str],
     Returns:
         np.ndarray: An array containing the heat maps for each class.
     """
-    explainer = _get_explainer(method, kwargs, modality='Tabular')
-    explain_tabular_kwargs = utils.get_kwargs_applicable_to_function(
-        explainer.explain, kwargs)
-    for key in explain_tabular_kwargs.keys():
-        kwargs.pop(key)
-    if kwargs:
-        raise TypeError(f'Error due to following unused kwargs: {kwargs}')
+    explainer, explain_kwargs = _get_explainer(method, kwargs, modality='Tabular')
     return explainer.explain(
         model_or_function=model_or_function,
         input_tabular=input_tabular,
         labels=labels,
-        **explain_tabular_kwargs,
+        **explain_kwargs,
     )
 
 
 def _get_explainer(method, kwargs, modality):
+    """Instantiate the explainer for `method` and `modality`.
+
+    `kwargs` is split between the explainer's `__init__` and its `explain`; a kwarg that fits neither raises.
+
+    Returns:
+        The explainer, and the kwargs to pass on to its `explain`.
+    """
     try:
         method_submodule = importlib.import_module(
             f'dianna.methods.{method.lower()}_{modality.lower()}')
@@ -172,9 +155,9 @@ def _get_explainer(method, kwargs, modality):
         raise ValueError(
             f'Data modality {modality} is not available for method {method.upper()}'
         ) from err
-    method_kwargs = utils.get_kwargs_applicable_to_function(
-        method_class.__init__, kwargs)
-    # Remove used kwargs from list of kwargs passed to the function.
-    for key in method_kwargs.keys():
-        kwargs.pop(key)
-    return method_class(**method_kwargs)
+    init_kwargs = utils.get_kwargs_applicable_to_function(method_class.__init__, kwargs)
+    explain_kwargs = utils.get_kwargs_applicable_to_function(method_class.explain, kwargs)
+    unused = {key: value for key, value in kwargs.items() if key not in init_kwargs | explain_kwargs}
+    if unused:
+        raise TypeError(f'Error due to following unused kwargs: {unused}')
+    return method_class(**init_kwargs), explain_kwargs
