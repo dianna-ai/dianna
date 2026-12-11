@@ -8,6 +8,12 @@ class LIMEText:
 
     See Lime explainer by Marco Tulio Correia Ribeiro
     (https://github.com/marcotcr/lime).
+
+    After `explain`, `explanation` holds LIME's own result (lime.explanation.Explanation): per label the
+    `intercept` of LIME's linear surrogate model, plus `score` (R² of the surrogate on the perturbed
+    samples; low means the relevances are unreliable) and `local_pred` (the surrogate's prediction for
+    the input, to compare with the model's). lime 0.2 keeps `score` and `local_pred` for the last
+    explained label only.
     """
 
     def __init__(self,
@@ -39,6 +45,7 @@ class LIMEText:
             preprocess_function (callable, optional): Function to preprocess input data with
         """
         self.preprocess_function = preprocess_function
+        self.explanation = None
         self.explainer = LimeTextExplainer(kernel_width,
                                            kernel,
                                            verbose,
@@ -93,6 +100,7 @@ class LIMEText:
                                                       num_samples=num_samples,
                                                       **(explain_instance_kwargs or {}),
                                                       )
+        self.explanation = explanation
 
         local_explanations = explanation.local_exp
         string_map = explanation.domain_mapper.indexed_string

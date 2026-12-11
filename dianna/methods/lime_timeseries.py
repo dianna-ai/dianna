@@ -15,6 +15,12 @@ class LIMETimeseries:
     This implementation is inspired by the paper:
     Validation of XAI explanations for multivariate time series classification in
     the maritime domain. (https://doi.org/10.1016/j.jocs.2021.101539)
+
+    After `explain`, `explanation` holds LIME's own result (lime.explanation.Explanation): per label the
+    `intercept` of LIME's linear surrogate model, plus `score` (R² of the surrogate on the perturbed
+    samples; low means the relevances are unreliable) and `local_pred` (the surrogate's prediction for
+    the input, to compare with the model's). As in lime 0.2, it keeps `score` and `local_pred` for the last
+    explained label only.
     """
 
     def __init__(
@@ -45,6 +51,7 @@ class LIMETimeseries:
         self.domain_mapper = explanation.DomainMapper()
         self.preprocess_function = preprocess_function
         self._is_multivariate = False
+        self.explanation = None
 
     def explain(
         self,
@@ -118,6 +125,7 @@ class LIMETimeseries:
                 num_features=num_features,
                 model_regressor=None,
             )
+        self.explanation = exp
         # extract scores from lime explainer
         saliency = []
         for i, label in enumerate(labels):

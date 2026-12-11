@@ -11,6 +11,12 @@ class LIMEImage:
 
     Lime explainer byMarco Tulio Correia Ribeiro
     (https://github.com/marcotcr/lime).
+
+    After `explain`, `explanation` holds LIME's own result (lime.lime_image.ImageExplanation): per label the
+    `intercept` of LIME's linear surrogate model, plus `score` (R² of the surrogate on the perturbed
+    samples; low means the relevances are unreliable) and `local_pred` (the surrogate's prediction for
+    the input, to compare with the model's). lime 0.2 keeps `score` and `local_pred` for the last
+    explained label only.
     """
 
     def __init__(self,
@@ -38,6 +44,7 @@ class LIMEImage:
         """
         self.preprocess_function = preprocess_function
         self.axis_labels = axis_labels if axis_labels is not None else []
+        self.explanation = None
         self.explainer = LimeImageExplainer(kernel_width,
                                             kernel,
                                             verbose,
@@ -100,6 +107,7 @@ class LIMEImage:
                                                       hide_color=hide_color,
                                                       **(explain_instance_kwargs or {}),
                                                       )
+        self.explanation = explanation
         if return_masks:
             maps = [explanation.get_image_and_mask(label, positive_only=positive_only, hide_rest=hide_rest,
                                                    num_features=num_features, **(image_mask_kwargs or {}))[1]

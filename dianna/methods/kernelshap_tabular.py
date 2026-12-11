@@ -9,7 +9,12 @@ from shap import KernelExplainer
 
 
 class KERNELSHAPTabular:
-    """Wrapper around the SHAP Kernel explainer for tabular data."""
+    """Wrapper around the SHAP Kernel explainer for tabular data.
+
+    After `explain`, `explainer` holds shap's KernelExplainer. Its `expected_value` is the mean model
+    output over the training data (per class): the relevances of an input add up to the model output
+    for that input minus `expected_value`.
+    """
 
     def __init__(
         self,

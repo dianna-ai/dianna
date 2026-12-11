@@ -11,7 +11,15 @@ from dianna import utils
 
 
 class LIMETabular:
-    """Wrapper around the LIME explainer for tabular data."""
+    """Wrapper around the LIME explainer for tabular data.
+
+    After `explain`, `explanation` holds LIME's own result (lime.explanation.Explanation): per label the
+    `intercept` of LIME's linear surrogate model, plus `score` (R² of the surrogate on the perturbed
+    samples; low means the relevances are unreliable) and `local_pred` (the surrogate's prediction for
+    the input, to compare with the model's). LIMETabular explains every class, whatever `labels` are
+    passed, and lime 0.2 keeps `score` and `local_pred` only for the class the model predicts most
+    strongly (`explanation.top_labels[0]`).
+    """
 
     def __init__(
         self,
@@ -65,6 +73,7 @@ class LIMETabular:
         # temporary solution for setting num_features and top_labels
         # when fixed, also fix in dashboard Tabular.py -> _feature_names
         self.num_features = len(feature_names) if feature_names is not None else training_data.shape[1]
+        self.explanation = None
 
         self.explainer = LimeTabularExplainer(
             training_data,
@@ -115,6 +124,7 @@ class LIMETabular:
             num_samples=num_samples,
             **(explain_instance_kwargs or {}),
         )
+        self.explanation = explanation
 
         if self.mode == 'regression':
             local_exp = sorted(explanation.local_exp[1])
