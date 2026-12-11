@@ -42,6 +42,8 @@ jobs:
           extras-require: dev,notebooks
       # Tutorial/dashboard files are fetched from Zenodo via dianna.utils.downloader (pooch). Hashes are pinned
       # in downloader.py, so a cache keyed on that file is always valid and spares Zenodo (and us its timeouts).
+      # Each job downloads different files and a cache entry is never updated once saved, so every job keeps its
+      # own key: a shared key leaves the files of whichever job saved second uncached.
       - name: Cache downloaded models and data
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -49,8 +51,8 @@ jobs:
             ~/.cache/dianna
             ~/Library/Caches/dianna
             ~/AppData/Local/dianna/dianna/Cache
-          key: dianna-downloads-${{ runner.os }}-${{ hashFiles('dianna/utils/downloader.py') }}
-          restore-keys: dianna-downloads-${{ runner.os }}-
+          key: dianna-downloads-notebooks-${{ runner.os }}-${{ hashFiles('dianna/utils/downloader.py') }}
+          restore-keys: dianna-downloads-notebooks-${{ runner.os }}-
       # Workaround for xgboost OpenMP issue on macOS (see https://github.com/dmlc/xgboost/pull/12108).
       # Once that PR is included in a released version of xgboost, this step can be removed.
       - name: Install OpenMP runtime (macOS)
