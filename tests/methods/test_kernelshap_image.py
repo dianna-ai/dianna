@@ -126,6 +126,27 @@ class ShapOnImages(TestCase):
         np.testing.assert_allclose(relevances[0], relevances[1], atol=1e-6)
 
 
+def test_model_evaluations_do_not_grow_with_labels():
+    """Explaining more labels does not run the model more often."""
+    from dianna.utils.onnx_runner import SimpleModelRunner
+    runner = SimpleModelRunner('./tests/test_data/mnist_model.onnx')
+    image = np.random.default_rng(0).random((1, 28, 28))
+    n_evaluated = {}
+    for labels in ([0], [0, 1], [1, 0, 1]):
+        counter = {'n': 0}
+
+        def counting_runner(data, counter=counter):
+            counter['n'] += len(data)
+            return runner(data)
+
+        np.random.seed(0)
+        relevances = KERNELSHAPImage().explain(counting_runner, image, labels, nsamples=100, background=0,
+                                               n_segments=20)
+        assert relevances.shape == (len(labels), 28, 28)
+        n_evaluated[len(labels)] = counter['n']
+    assert len(set(n_evaluated.values())) == 1, f'model evaluations per number of labels: {n_evaluated}'
+
+
 def test_feature_maps_to_matching_segment():
     """Feature j masks segment label j, and its shap value lands on that segment in the heatmap."""
     segments = np.array([[0, 0, 1, 1], [2, 2, 3, 3]])
