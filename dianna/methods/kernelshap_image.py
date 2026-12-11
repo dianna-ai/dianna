@@ -140,15 +140,14 @@ class KERNELSHAPImage:
                                                   segmentation_kwargs)
         n_segments = np.unique(self.image_segments).size
 
-        # call the Kernel SHAP explainer
-        explainer = shap.KernelExplainer(
-            self._runner, np.zeros((len(self.labels), n_segments)))
+        # Explain one instance (all segments on) against one background (all segments off). shap's model
+        # evaluations scale with background rows x instances, and shap returns all classes either way.
+        explainer = shap.KernelExplainer(self._runner, np.zeros((1, n_segments)))
 
         # Temporarily hide warnings, because shap is very spammy
         # `shap_values_list` has shape (n_samples, n_features, n_classes) in shap 0.46+
         with LoggingContext(level=logging.CRITICAL):
-            shap_values_list = explainer.shap_values(np.ones(
-                (len(self.labels), n_segments)),
+            shap_values_list = explainer.shap_values(np.ones((1, n_segments)),
                                                      nsamples=nsamples,
                                                      l1_reg=l1_reg,
                                                      **(shap_values_kwargs or {}))
