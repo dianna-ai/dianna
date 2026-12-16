@@ -8,7 +8,7 @@ A contribution can be one of the following cases:
 1. you think you may have found a bug (including unexpected behavior);
 1. you want to make some kind of change to the code base (e.g. to fix a bug, to add a new feature, to update documentation).
 
-The sections below outline the steps in each case.
+The sections below outline the steps in each case. Maintainers will find the release process and notes on the project's infrastructure [further down](#for-maintainers).
 
 ## You have a question
 
@@ -29,12 +29,81 @@ The sections below outline the steps in each case.
 
 1. (**important**) announce your plan to the rest of the community *before you start working*. This announcement should be in the form of a (new) issue;
 1. (**important**) wait until some kind of consensus is reached about your idea being a good idea;
-1. if needed, fork the repository to your own Github profile and create your own feature branch off of the latest master commit. While working on your feature branch, make sure to stay up to date with the master branch by pulling in changes, possibly from the 'upstream' repository (follow the instructions [here](https://help.github.com/articles/configuring-a-remote-for-a-fork/) and [here](https://help.github.com/articles/syncing-a-fork/));
+1. if needed, fork the repository to your own Github profile and create your own feature branch off of the latest `main` commit. While working on your feature branch, make sure to stay up to date with the `main` branch by pulling in changes, possibly from the 'upstream' repository (follow the instructions [here](https://help.github.com/articles/configuring-a-remote-for-a-fork/) and [here](https://help.github.com/articles/syncing-a-fork/));
 1. make sure the existing tests still work by running ``pytest``;
 1. add your own tests (if necessary);
 1. update or expand the documentation;
+1. if your change is visible to users, add a line under `[Unreleased]` in [CHANGELOG.md](https://github.com/dianna-ai/dianna/blob/main/CHANGELOG.md), with the pull request number. Mark changes that break existing code under "Breaking changes", and say what users have to change;
 1. push your feature branch to (your fork of) the dianna repository on GitHub;
-1. create the pull request, e.g. following the instructions [here](https://help.github.com/articles/creating-a-pull-request/).
+1. create the pull request, e.g. following the instructions [here](https://help.github.com/articles/creating-a-pull-request/). Write `Fixes #<issue number>` in the description, so merging the pull request closes the issue.
 
 In case you feel like you've made a valuable contribution, but you don't know how to write or run tests for it, or how to generate the documentation: don't let this discourage you from making the pull request; we can help you! Just go ahead and submit the pull request, but keep in mind that you might be asked to append additional commits to your pull request.
 We also have a [developer documentation chapter](https://dianna.readthedocs.io/en/latest/developer_info.html) that you can use for reference.
+
+## For maintainers
+
+### Making a release
+
+DIANNA uses [semantic versioning](https://semver.org/): a release that breaks existing user code is a new major version. The steps below take a few hours, most of it waiting for CI.
+
+1. **Check `main`.** All workflows on the latest `main` commit should pass, including `notebooks`, which only runs on pull requests and pushes to `main`.
+1. **Prepare the release in a pull request.**
+   - In `CHANGELOG.md`, rename `[Unreleased]` to the new version with today's date (`## [2.0.0] - 2027-01-15`), add a new empty `## [Unreleased]` above it, and update the comparison links at the bottom. Check that the breaking changes say what users have to change.
+   - Check `CITATION.cff`: are new contributors listed?
+   - If the release adds non-Python files to the package, list them in `MANIFEST.in`.
+   - Bump the version with [bump2version](https://github.com/c4urself/bump2version) (in the `dev` extra), in its own commit:
+
+     ```shell
+     bump2version major   # or minor, or patch
+     ```
+
+     It updates `pyproject.toml`, `dianna/__init__.py`, `CITATION.cff`, `docs/conf.py` and `.bumpversion.cfg`. It does not commit or tag.
+   - Merge the pull request once CI passes.
+1. **Test the upload on TestPyPI.** On GitHub, open Actions → *Build and upload to PyPI* → *Run workflow* on `main`. A manual run uploads to [TestPyPI](https://test.pypi.org/project/dianna/) only. Then install it in a fresh environment:
+
+   ```shell
+   python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ dianna==2.0.0
+   python -c "import dianna; print(dianna.__version__)"
+   ```
+
+   TestPyPI accepts each version number only once. If you have to fix something after a successful test upload, test the fix with a pre-release version such as `2.0.0rc1` (bump2version cannot make one: edit the four files by hand on a branch and run the workflow from that branch).
+1. **Publish the release.** [Draft a new release on GitHub](https://github.com/dianna-ai/dianna/releases/new) with a new tag `v2.0.0` on `main`, title `v2.0.0`, and the version's section from `CHANGELOG.md` as release notes. Publishing it:
+   - runs the same workflow, which uploads to [PyPI](https://pypi.org/project/dianna/);
+   - makes Zenodo archive the release and give it a DOI.
+1. **Check the result:** the new version on PyPI, a clean `pip install dianna` in a fresh environment, the Zenodo record, and the [documentation](https://dianna.readthedocs.io/).
+
+The upload uses PyPI's [Trusted Publishing](https://docs.pypi.org/trusted-publishers/): there is no API token. PyPI and TestPyPI each trust the workflow file `.github/workflows/release.yml` together with a GitHub environment (`pypi_release` and `testpypi_release`). Renaming the workflow file or an environment breaks the upload until the trusted publisher is updated on PyPI or TestPyPI by one of the project's owners there.
+
+### Continuous integration
+
+The workflows are in [.github/workflows](https://github.com/dianna-ai/dianna/tree/main/.github/workflows). All of them pin their actions to a commit hash.
+
+| workflow | what it does |
+|---|---|
+| `build` | tests on Python 3.11–3.14 on Linux, macOS and Windows; the dashboard tests, also against the browser version |
+| `notebooks` | runs the tutorial notebooks, on Python 3.11 only |
+| `documentation` | builds the Sphinx documentation, including doctests and a check for undocumented objects |
+| `linting` | `ruff check` and `mypy` |
+| `coverage` | test coverage, and the coverage badge |
+| `markdown-link-check` | dead links in markdown files; also monthly (`markdown_link_check_cron`) |
+| `fair-software`, `cffconvert` | FAIR software badge, and a check that `CITATION.cff` is valid |
+| `release` | builds the package and uploads it, see [Making a release](#making-a-release) |
+| `draft-pdf` | built the JOSS paper; disabled since the paper is published |
+
+[Dependabot](https://github.com/dianna-ai/dianna/blob/main/.github/dependabot.yml) opens one pull request a month that updates the pinned actions, for releases at least 7 days old.
+
+### Known constraints
+
+- The notebooks run on Python 3.11 only, which pulls in an older shap than the other jobs use. Problems with new shap releases can therefore show up in user reports before they show up in CI.
+- Python 3.14 cannot run all notebooks: TensorFlow does not support it yet (#940), and the notebooks pin `transformers<4.46` (#888).
+- The browser version of the dashboard (`web/`) runs in Pyodide. Packages without a Pyodide build are replaced by shims in `web/shims`, and the Streamlit custom components are pinned in `pyproject.toml`. Check the browser dashboard after changing those dependencies; `pytest --web` tests it.
+
+### Development environment with Nix
+
+Besides the pip install in the [developer documentation](https://dianna.readthedocs.io/en/latest/developer_info.html), `flake.nix` provides a development shell (`nix develop`). `flake.lock` is listed in `.gitignore`, and Nix ignores files that git does not track, so it locks the inputs again on every command. To keep a local lock without committing it, mark it as intended to be added:
+
+```shell
+git add --intent-to-add --force flake.lock
+```
+
+Do not commit it (`git commit -a` would). `git rm --cached flake.lock` undoes this.
