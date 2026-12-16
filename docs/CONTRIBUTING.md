@@ -66,12 +66,15 @@ DIANNA uses [semantic versioning](https://semver.org/): a release that breaks ex
 
      It updates `pyproject.toml`, `dianna/__init__.py`, `CITATION.cff`, `docs/conf.py` and `.bumpversion.cfg`. It does not commit or tag.
    - Merge the pull request once CI passes.
-1. **Test the upload on TestPyPI.** On GitHub, open Actions → *Build and upload to PyPI* → *Run workflow* on `main`. A manual run uploads to [TestPyPI](https://test.pypi.org/project/dianna/) only. Then install it in a fresh environment:
+1. **Test the upload on TestPyPI.** On GitHub, open Actions → *Build and upload to PyPI* → *Run workflow* on `main`. A manual run uploads to [TestPyPI](https://test.pypi.org/project/dianna/) only. Then install it in a fresh environment, with only DIANNA itself from TestPyPI:
 
    ```shell
-   python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ dianna==2.0.0
+   python -m pip download --no-deps --index-url https://test.pypi.org/simple/ --dest testpypi dianna==2.0.0
+   python -m pip install testpypi/dianna-2.0.0-py3-none-any.whl
    python -c "import dianna; print(dianna.__version__)"
    ```
+
+   Do not install with `--extra-index-url https://pypi.org/simple/`: pip then takes each dependency from whichever index has the higher version, and TestPyPI has test uploads of some of DIANNA's dependencies that are not on PyPI.
 
    TestPyPI accepts each version number only once. If you have to fix something after a successful test upload, test the fix with a pre-release version such as `2.0.0rc1` (bump2version cannot make one: edit the four files by hand on a branch and run the workflow from that branch).
 1. **Publish the release.** [Draft a new release on GitHub](https://github.com/dianna-ai/dianna/releases/new) with a new tag `v2.0.0` on `main`, title `v2.0.0`, and the version's section from `CHANGELOG.md` as release notes. Publishing it:
