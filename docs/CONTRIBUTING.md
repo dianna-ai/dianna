@@ -33,7 +33,7 @@ The sections below outline the steps in each case. Maintainers will find the rel
 1. make sure the existing tests still work by running ``pytest``;
 1. add your own tests (if necessary);
 1. update or expand the documentation;
-1. if your change is visible to users, add a line under `[Unreleased]` in [CHANGELOG.md](https://github.com/dianna-ai/dianna/blob/main/CHANGELOG.md), with the pull request number. Mark changes that break existing code under "Breaking changes", and say what users have to change;
+1. if your change is visible to users, add a line under `[Unreleased]` in `CHANGELOG.md` in the repository root, with the pull request number. Mark changes that break existing code under "Breaking changes", and say what users have to change;
 1. push your feature branch to (your fork of) the dianna repository on GitHub;
 1. create the pull request, e.g. following the instructions [here](https://help.github.com/articles/creating-a-pull-request/). Write `Fixes #<issue number>` in the description, so merging the pull request closes the issue.
 
