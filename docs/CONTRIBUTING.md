@@ -33,7 +33,7 @@ The sections below outline the steps in each case. Maintainers will find the rel
 1. make sure the existing tests still work by running ``pytest``;
 1. add your own tests (if necessary);
 1. update or expand the documentation;
-1. if your change is visible to users, add a line under `[Unreleased]` in `CHANGELOG.md` in the repository root, with the pull request number. Mark changes that break existing code under "Breaking changes", and say what users have to change;
+1. add a changelog fragment: a small file in the `changes/` directory of the repository, such as `changes/925.added.md`, that says in a sentence or two what changed for users. Its name gives the issue number and the kind of change; changes that break existing code are of type `breaking`, and say what users have to change. Changes without effect for users (CI, tests) get an `internal` fragment, which may be empty. `changes/README.md` in the repository explains the details, and a CI check fails pull requests without a fragment;
 1. push your feature branch to (your fork of) the dianna repository on GitHub;
 1. create the pull request, e.g. following the instructions [here](https://help.github.com/articles/creating-a-pull-request/). Write `Fixes #<issue number>` in the description, so merging the pull request closes the issue.
 
@@ -48,7 +48,14 @@ DIANNA uses [semantic versioning](https://semver.org/): a release that breaks ex
 
 1. **Check `main`.** All workflows on the latest `main` commit should pass, including `notebooks`, which only runs on pull requests and pushes to `main`.
 1. **Prepare the release in a pull request.**
-   - In `CHANGELOG.md`, rename `[Unreleased]` to the new version with today's date (`## [2.0.0] - 2027-01-15`), add a new empty `## [Unreleased]` above it, and update the comparison links at the bottom. Check that the breaking changes say what users have to change.
+   - Compile the changelog fragments in `changes/` into `CHANGELOG.md` with [towncrier](https://towncrier.readthedocs.io/) (in the `dev` extra):
+
+     ```shell
+     towncrier build --draft --version 2.0.0   # preview
+     towncrier build --version 2.0.0           # write CHANGELOG.md and git rm the fragments
+     ```
+
+     Then read the new section as a user would: merge entries that belong together, remove what users do not need, and check that the breaking changes say what users have to change. A pull request that changes `CHANGELOG.md` passes the fragment check, so the release pull request needs no fragment of its own.
    - Check `CITATION.cff`: are new contributors listed?
    - If the release adds non-Python files to the package, list them in `MANIFEST.in`.
    - Bump the version with [bump2version](https://github.com/c4urself/bump2version) (in the `dev` extra), in its own commit:
@@ -84,6 +91,7 @@ The workflows are in [.github/workflows](https://github.com/dianna-ai/dianna/tre
 | `notebooks` | runs the tutorial notebooks, on Python 3.11 only |
 | `documentation` | builds the Sphinx documentation, including doctests and a check for undocumented objects |
 | `linting` | `ruff check` and `mypy` |
+| `changelog` | fails a pull request without a changelog fragment in `changes/` (skipped for Dependabot) |
 | `coverage` | test coverage, and the coverage badge |
 | `markdown-link-check` | dead links in markdown files; also monthly (`markdown_link_check_cron`) |
 | `fair-software`, `cffconvert` | FAIR software badge, and a check that `CITATION.cff` is valid |
