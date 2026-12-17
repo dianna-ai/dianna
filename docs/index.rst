@@ -15,6 +15,7 @@ Welcome to Dianna's documentation!
   web_dashboard.md
   CONTEXT.md
   ROADMAP.md
+  changelog.md
   CONTRIBUTING.md
   developer_info.rst
   CODE_OF_CONDUCT.md

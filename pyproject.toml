@@ -46,6 +46,7 @@ dev = [
     "pre-commit",
     "scipy",
     "spacy",
+    "towncrier",
     "coverage[toml]",
     "mypy",
     "pytest",
@@ -145,6 +146,39 @@ web-vendored = [
     "lime==0.2.0.1",
     "shap==0.52.0",
 ]
+
+[tool.towncrier]
+# Changelog fragments in changes/ are compiled into CHANGELOG.md at release time, see changes/README.md
+directory = "changes"
+filename = "CHANGELOG.md"
+title_format = "## {version} ({project_date})"
+issue_format = "[#{issue}](https://github.com/dianna-ai/dianna/issues/{issue})"
+
+[[tool.towncrier.type]]
+directory = "breaking"
+name = "Breaking changes"
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+
+[[tool.towncrier.type]]
+directory = "performance"
+name = "Performance"
+
+[[tool.towncrier.type]]
+# Changes without effect for users (CI, tests, refactoring): only the issue number is listed
+directory = "internal"
+name = "Internal"
+showcontent = false
 
 [tool.setuptools.packages.find]
 include = ["dianna", "dianna.*"]
