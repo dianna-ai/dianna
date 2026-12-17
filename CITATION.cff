@@ -51,8 +51,16 @@ authors:
     family-names: Spek
     given-names: Willem
     name-particle: "van der"
+  -
+    family-names: Azizi
+    given-names: Victor
+    orcid: "https://orcid.org/0000-0003-3535-8320"
+  -
+    family-names: Mussmann
+    given-names: Bjoern Ole
+    orcid: "https://orcid.org/0000-0002-3803-4287"
 
-doi: 10.5281/zenodo.5801485
+doi: 10.5281/zenodo.5592606
 version: "1.8.1"
 repository-code: "https://github.com/dianna-ai/dianna"
 keywords:
