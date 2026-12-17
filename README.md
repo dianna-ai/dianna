@@ -209,6 +209,35 @@ There are **full working examples** on how to use the supported explainers and h
 The explainers are sensitive to the choice of their hyperparameters! In this [work](https://staff.fnwi.uva.nl/a.s.z.belloum/MSctheses/MScthesis_Willem_van_der_Spec.pdf), this sensitivity to hyperparameters is researched and useful conclusions are drawn.
 The default hyperparameters used in DIANNA for each explainer as well as the values for our tutorial examples are given in the Tutorials [README](https://github.com/dianna-ai/dianna/blob/main/tutorials/README.md#important-hyperparameters).
 
+### LIME's and SHAP's own results
+LIME and KernelSHAP report more than relevances, for example how well LIME's surrogate model fits the model around the explained data item.
+`dianna.explain_*` returns only the relevances, but the explainer classes keep the upstream results after `explain`:
+
+- The LIME explainers (`LIMEImage`, `LIMEText`, `LIMETabular`, `LIMETimeseries`) keep lime's result as `explanation`: the surrogate model's `intercept` per class, its `score` (R² on the perturbed samples) and its prediction `local_pred`.
+  lime keeps `score` and `local_pred` for the last explained class only; `LIMETabular` explains all classes and ends with the most probable one.
+- The KernelSHAP explainers (`KERNELSHAPImage`, `KERNELSHAPTabular`) keep shap's `KernelExplainer` as `explainer`, with `expected_value`: the average model output over the background data.
+  Per class, `expected_value` plus the sum of all relevances is the model's prediction.
+
+```python
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from dianna.methods.kernelshap_tabular import KERNELSHAPTabular
+from dianna.methods.lime_tabular import LIMETabular
+
+rng = np.random.default_rng(0)
+training_data = rng.random((100, 3))
+model = LogisticRegression().fit(training_data, training_data[:, 0] > 0.5)
+data_item = training_data[0]
+
+lime = LIMETabular(training_data, mode='classification', random_state=0)
+lime.explain(model.predict_proba, data_item, num_samples=1000)
+print(lime.explanation.score, lime.explanation.local_pred)  # fit and prediction of the surrogate model
+
+shap = KERNELSHAPTabular(training_data, mode='classification', silent=True)
+relevances = shap.explain(model.predict_proba, data_item)
+print(shap.explainer.expected_value + relevances.sum(axis=1))  # equals model.predict_proba([data_item])[0]
+```
+
 ### Introductory video
 This video shows the main functionality of DIANNA and shows you how to use DIANNA also from its dashboard.
 
