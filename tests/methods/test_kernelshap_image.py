@@ -177,3 +177,31 @@ def test_start_label_does_not_change_explanation():
                                             nsamples=100, n_segments=16,
                                             segmentation_kwargs={'start_label': start_label}))
     np.testing.assert_allclose(results[0], results[1])
+
+
+@pytest.mark.parametrize('shape, axis_labels', [
+    ((5, 16, 20), {0: 'channels'}),
+    ((16, 5, 20), {1: 'channels'}),
+    ((16, 20, 5), {2: 'channels'}),
+])
+@pytest.mark.parametrize('background', [None, 0, [0.1, 0.2, 0.3, 0.4, 0.5]])
+def test_shap_multichannel_all_channel_axes(shape, axis_labels, background):
+    """KernelSHAP preserves multi-channel input layout across any channel axis and background."""
+    rng = np.random.default_rng(0)
+    image = rng.uniform(0.2, 0.8, shape).astype(np.float32)
+
+    def model(batch):
+        assert batch.shape[1:] == shape
+        score = batch.mean(axis=(1, 2, 3))
+        return np.stack([score, 1.0 - score], axis=1)
+
+    relevances = dianna.explain_image(model,
+                                      image,
+                                      method='KernelSHAP',
+                                      labels=[0, 1],
+                                      axis_labels=axis_labels,
+                                      nsamples=30,
+                                      n_segments=8,
+                                      background=background)
+    assert relevances.shape == (2, 16, 20)
+    assert np.isfinite(relevances).all()

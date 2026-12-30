@@ -1,9 +1,25 @@
 """LIME image explainer."""
 
 import numpy as np
+import skimage.segmentation
 from lime.lime_image import ImageExplanation
 from lime.lime_image import LimeImageExplainer
 from dianna import utils
+
+
+def _segment_multichannel_image(image: np.ndarray) -> np.ndarray:
+    """Segment a non-RGB image with SLIC, relabelled consecutively from 0.
+
+    LIME's default segmentation (quickshift) converts inputs to Lab colour space,
+    which only accepts 3-channel RGB images. SLIC supports arbitrary channel counts
+    when ``channel_axis=-1`` and ``convert2lab=False``.
+    """
+    segments = skimage.segmentation.slic(image,
+                                         channel_axis=-1,
+                                         convert2lab=False,
+                                         start_label=0)
+    # LIME indexes superpixels 0..n-1 directly; relabel consecutively in case SLIC skips a label
+    return np.unique(segments, return_inverse=True)[1].reshape(segments.shape)
 
 
 class LIMEImage:
@@ -71,8 +87,9 @@ class LIMEImage:
         Args:
             model_or_function (callable or str): The function that runs the model to be explained _or_
                                                  the path to a ONNX model on disk.
-            input_data (np.ndarray): Data to be explained. Must be an "RGB image", i.e. with values in
-                                     the [0,255] range.
+            input_data (np.ndarray): Data to be explained. Can be a 2D greyscale image, a 1- or 3-channel
+                                     image, or an image with any number of channels (specify `axis_labels`
+                                     when the channels axis does not have size 1 or 3).
             labels (Iterable(int)): Indices of classes to be explained
             top_labels: Top labels
             num_features (int): Number of features
@@ -80,10 +97,13 @@ class LIMEImage:
             return_masks (bool): If true, return discretized masks. Otherwise, return LIME scores
             positive_only (bool): Positive only
             hide_rest (bool): Hide rest
-            background: Colour that hidden superpixels are filled with, in the range of input_data.
-                        None (default) uses the mean colour of the image.
+            background: Colour (scalar or per-channel sequence matching the channels axis) that hidden
+                        superpixels are filled with, in the range of input_data. None (default) uses
+                        the per-channel mean of the image.
             explain_instance_kwargs (dict, optional): Extra keyword arguments passed on to
-                LimeImageExplainer.explain_instance, e.g. {'batch_size': 50, 'segmentation_fn': fn}. See
+                LimeImageExplainer.explain_instance, e.g. {'batch_size': 50, 'segmentation_fn': fn}.
+                For images with a channel count other than 1 or 3, SLIC segmentation is used by
+                default unless `segmentation_fn` is provided. See
                 https://lime-ml.readthedocs.io/en/latest/lime.html#lime.lime_image.LimeImageExplainer.explain_instance
             image_mask_kwargs (dict, optional): Extra keyword arguments passed on to
                 ImageExplanation.get_image_and_mask (only used if return_masks is True), e.g.
@@ -97,6 +117,10 @@ class LIMEImage:
         hide_color = input_data.mean(axis=(0, 1)) if background is None else background
         runner = utils.get_function(model_or_function, preprocess_function=full_preprocess_function)
 
+        extra_explain_kwargs = dict(explain_instance_kwargs or {})
+        if input_data.shape[-1] != 3 and extra_explain_kwargs.get('segmentation_fn') is None:
+            extra_explain_kwargs['segmentation_fn'] = _segment_multichannel_image
+
         # run the explanation.
         explanation = self.explainer.explain_instance(input_data,
                                                       runner,
@@ -105,7 +129,7 @@ class LIMEImage:
                                                       num_features=num_features,
                                                       num_samples=num_samples,
                                                       hide_color=hide_color,
-                                                      **(explain_instance_kwargs or {}),
+                                                      **extra_explain_kwargs,
                                                       )
         self.explanation = explanation
         if return_masks:
@@ -147,8 +171,8 @@ class LIMEImage:
         # ensure channels axis is last and keep track of where it was so we can move it back
         channels_axis_index = input_data.dims.index('channels')
         input_data = utils.move_axis(input_data, 'channels', -1)
-        # LIME requires 3 channels. If the input has one channel, assume it is greyscale and
-        # append two channel axes with identical data
+        # LIME's quickshift segmentation requires 3 channels and get_image_and_mask requires at least 2.
+        # If the input has one channel, assume it is greyscale and duplicate it to 3 identical channels.
         greyscale = False
         if len(input_data['channels']) == 1:
             greyscale = True

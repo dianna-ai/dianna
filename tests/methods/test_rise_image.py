@@ -105,3 +105,31 @@ def test_rise_mask_types():
     assert np.isin(masked[0, 14:], image).all()  # fill colors come from the image
     with pytest.raises(ValueError):
         explainer._get_fill(image, 'nope')
+
+
+def test_rise_multichannel_mask_types():
+    """All RISE mask types work with multi-channel (>3) images."""
+    rng = np.random.default_rng(0)
+    image = rng.uniform(0.0, 1.0, (16, 20, 5))
+    explainer = RISEImage(feature_res=4)
+    masks = np.zeros((1, 16, 20, 1))
+    masks[0, :8] = 1
+    for mask_type, expected_fill in [
+        ('black', 0),
+        ('white', image.max()),
+        ('mean', image.mean(axis=(0, 1))),
+        ('blur', None),
+        (lambda img: np.ones_like(img), 1),
+    ]:
+        explainer.fill = explainer._get_fill(image, mask_type)
+        masked = np.asarray(explainer._mask(image[None], masks))
+        assert masked.shape == (1, 16, 20, 5)
+        assert np.allclose(masked[0, :8], image[:8])
+        if expected_fill is not None:
+            assert np.allclose(masked[0, 8:], expected_fill)
+        else:
+            assert masked[0, 8:].std() < image[8:].std()
+    explainer.fill = explainer._get_fill(image, 'noise')
+    masked = np.asarray(explainer._mask(image[None], masks))
+    assert masked.shape == (1, 16, 20, 5)
+    assert np.isin(masked[0, 8:], image).all()
