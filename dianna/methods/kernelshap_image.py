@@ -88,16 +88,19 @@ class KERNELSHAPImage:
                                      KernelShap is generally used for sample-based
                                      interpretability, training a separate interpretable
                                      model to explain a model prediction on each individual
-                                     example. The input dimension must be
-                                     [batch, height, width, color_channels] or
-                                     [batch, color_channels, height, width] (see axis_labels)
+                                     example. Can be a 2D greyscale image, a 1- or 3-channel
+                                     image, or an image with any number of channels (specify
+                                     `axis_labels` when the channels axis does not have size
+                                     1 or 3).
             labels (Iterable(int)): Indices of classes to be explained
             nsamples ("auto" or int): Number of times to re-evaluate the model when
                                       explaining each prediction. More samples lead
                                       to lower variance estimates of the SHAP values.
                                       The "auto" setting uses
                                       `nsamples = 2 * X.shape[1] + 2048`
-            background (int): Background color for the masked image
+            background (int, float or array-like, optional): Background colour (scalar or
+                                     per-channel sequence matching the channels axis) for the
+                                     masked image. None (default) uses the per-channel mean.
             n_segments (int): The (approximate) number of labels in the segmented output image
             compactness (int): Balances color proximity and space proximity. Higher values give
                                more weight to space proximity, making superpixel shapes more
@@ -227,9 +230,9 @@ class KERNELSHAPImage:
                        np.asarray(background).astype(datatype),
                        image.astype(datatype))
 
-        # the output shape should satisfy the requirement from onnx model input shape
+        # move channels axis back to its original position (+1 for the batch axis)
         if channels_axis_index != 2:
-            out = np.transpose(out, (0, 3, 1, 2))
+            out = np.moveaxis(out, -1, channels_axis_index + 1)
 
         return out
 
